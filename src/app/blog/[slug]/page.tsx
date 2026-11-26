@@ -3,6 +3,7 @@ import { ArrowLeft, Calendar, User, Clock } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { sanitizeHtml } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
       <div className="container mx-auto px-4 py-16 max-w-3xl">
         <article 
           className="prose prose-lg prose-brand max-w-none prose-headings:text-brand-deep prose-a:text-brand-mint hover:prose-a:text-brand-deep"
-          dangerouslySetInnerHTML={{ __html: data.content }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(data.content) }}
         />
         
         <div className="mt-16 pt-8 border-t border-gray-100">

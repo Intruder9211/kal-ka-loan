@@ -35,13 +35,14 @@ export default async function ApplicationsPage() {
     select: { phone: true }
   }).catch(() => null) : null
 
-  const userPhone = userProfile?.phone?.replace(/[^0-9]/g, '').slice(-10)
+  const rawPhone = userProfile?.phone?.replace(/[^0-9]/g, '').slice(-10)
+  const userPhone = rawPhone && rawPhone.length === 10 ? rawPhone : undefined
 
   const leads = (userEmail || userPhone) ? await prisma.lead.findMany({
     where: {
       OR: [
         ...(userEmail ? [{ email: userEmail }] : []),
-        ...(userPhone ? [{ mobile: { contains: userPhone } }] : [])
+        ...(userPhone ? [{ mobile: { endsWith: userPhone } }] : [])
       ]
     },
     orderBy: { createdAt: 'desc' }

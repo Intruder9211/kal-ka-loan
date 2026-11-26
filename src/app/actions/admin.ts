@@ -12,8 +12,12 @@ export async function updateApplicationStatus(id: string, newStatus: string) {
     throw new Error("Unauthorized")
   }
 
+  if (!Object.values(ApplicationStatus).includes(newStatus as ApplicationStatus)) {
+    return { success: false, error: "Invalid application status" }
+  }
+
   try {
-    const updated = await prisma.application.update({
+    await prisma.application.update({
       where: { id },
       data: { status: newStatus as ApplicationStatus }
     })
@@ -89,6 +93,17 @@ export async function deleteLead(id: string) {
       where: { id }
     })
 
+    if (session.user.id) {
+      await prisma.auditLog.create({
+        data: {
+          actorId: session.user.id,
+          action: "Deleted lead",
+          entityType: "Lead",
+          entityId: id,
+        }
+      }).catch(() => null)
+    }
+
     revalidatePath("/admin/leads")
     revalidatePath("/admin/dashboard")
 
@@ -106,11 +121,27 @@ export async function updateDocumentStatus(id: string, newStatus: DocumentStatus
     throw new Error("Unauthorized")
   }
 
+  if (!Object.values(DocumentStatus).includes(newStatus)) {
+    return { success: false, error: "Invalid document status" }
+  }
+
   try {
     await prisma.document.update({
       where: { id },
       data: { status: newStatus }
     })
+
+    if (session.user.id) {
+      await prisma.auditLog.create({
+        data: {
+          actorId: session.user.id,
+          action: `Updated document status to ${newStatus}`,
+          entityType: "Document",
+          entityId: id,
+          newValue: newStatus,
+        }
+      }).catch(() => null)
+    }
 
     revalidatePath("/admin/documents")
     revalidatePath("/admin/dashboard")

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile, writeFile } from "fs/promises";
 import path from "path";
+import { requireAdminSession } from "@/lib/security";
 
 const THEME_FILE = path.join(process.cwd(), "src", "data", "theme-config.json");
 
@@ -29,6 +30,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const body = await req.json();
     const { theme } = body;
 
@@ -59,10 +63,12 @@ export async function POST(req: NextRequest) {
       path: "/",
       maxAge: 60 * 60 * 24 * 365, // 1 year
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
     });
 
     return response;
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to save theme" }, { status: 500 });
+  } catch (err) {
+    console.error("Failed to save theme:", err);
+    return NextResponse.json({ error: "Failed to save theme" }, { status: 500 });
   }
 }

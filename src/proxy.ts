@@ -35,7 +35,7 @@ export default auth((req) => {
 
   const isClientDashboard = nextUrl.pathname.startsWith("/dashboard")
   const isAdminDashboard = nextUrl.pathname.startsWith("/admin") && !nextUrl.pathname.startsWith("/admin/login")
-  const isAdminApi = nextUrl.pathname.startsWith("/api/admin")
+  const isAdminApi = nextUrl.pathname.startsWith("/api/admin") || nextUrl.pathname.startsWith("/api/upload-logo")
   const isClientApi = nextUrl.pathname.startsWith("/api/client")
 
   // API auth routes are always allowed
@@ -54,20 +54,32 @@ export default auth((req) => {
     return NextResponse.next()
   }
 
+  // Handle client API protection with JSON errors
+  if (isClientApi && !isLoggedIn) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 })
+  }
+
   // Handle client dashboard protection
-  if (isClientDashboard || isClientApi) {
+  if (isClientDashboard && !isLoggedIn) {
+    return NextResponse.redirect(new URL("/login", nextUrl))
+  }
+
+  // Handle admin API protection with JSON errors
+  if (isAdminApi) {
     if (!isLoggedIn) {
-      return NextResponse.redirect(new URL("/login", nextUrl))
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 })
+    }
+    if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
   }
 
   // Handle admin dashboard protection
-  if (isAdminDashboard || isAdminApi) {
+  if (isAdminDashboard) {
     if (!isLoggedIn) {
       return NextResponse.redirect(new URL("/admin/login", nextUrl))
     }
     if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
-      // Client trying to access admin
       return NextResponse.redirect(new URL("/dashboard", nextUrl))
     }
   }

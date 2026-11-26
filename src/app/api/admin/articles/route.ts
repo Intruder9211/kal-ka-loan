@@ -97,9 +97,9 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ success: true, article: created }, { status: 201 });
     }
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error creating/updating article:", error);
-    return NextResponse.json({ error: error.message || "Failed to save article" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to save article" }, { status: 500 });
   }
 }
 
@@ -123,8 +123,8 @@ export async function DELETE(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, message: "Article deleted successfully." });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error deleting article:", error);
-    return NextResponse.json({ error: error.message || "Failed to delete article" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete article" }, { status: 500 });
   }
 }

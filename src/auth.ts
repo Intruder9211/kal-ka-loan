@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import { compare } from "bcryptjs"
 import { prisma } from "@/lib/prisma"
 import { authConfig } from "./auth.config"
+import { checkRateLimit, timingSafeEqualStr } from "@/lib/security"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -18,15 +19,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null
         }
 
-        const email = credentials.email as string
-        const password = credentials.password as string
+        const email = String(credentials.email).toLowerCase().trim()
+        const password = String(credentials.password)
 
-        // 1. Check for Environment Variable Admin Override
+        // Rate limit per account email (10 attempts per 15 minutes)
+        const rl = await checkRateLimit(`auth:email:${email}`, 10, 900)
+        if (!rl.allowed) {
+          console.warn(`[SECURITY] Login rate limit exceeded for account: ${email}`)
+          return null
+        }
+
+        // 1. Check for Environment Variable Admin Override using timing-safe comparison
         if (
           process.env.ADMIN_EMAIL &&
           process.env.ADMIN_PASSWORD &&
-          email === process.env.ADMIN_EMAIL &&
-          password === process.env.ADMIN_PASSWORD
+          timingSafeEqualStr(email, process.env.ADMIN_EMAIL.toLowerCase().trim()) &&
+          timingSafeEqualStr(password, process.env.ADMIN_PASSWORD)
         ) {
           return {
             id: "env-super-admin",
@@ -36,7 +44,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           }
         }
 
-        // 2. Disable erroring if prisma isn't ready
         try {
           const user = await prisma.user.findUnique({
             where: {
@@ -45,6 +52,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           })
 
           if (!user || !user.password) {
+            console.warn(`[SECURITY] Failed login attempt (unknown user or no password): ${email}`)
             return null
           }
 
@@ -54,6 +62,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           )
 
           if (!isPasswordValid) {
+            console.warn(`[SECURITY] Failed login attempt (invalid password): ${email}`)
             return null
           }
 
@@ -63,9 +72,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             name: user.name,
             role: user.role,
           }
-        } catch(e) {
-           console.error("Prisma error in authorize:", e);
-           return null;
+        } catch (e) {
+          console.error("Prisma error in authorize:", e);
+          return null;
         }
       }
     })

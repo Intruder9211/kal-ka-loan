@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { requireAdminSession } from "@/lib/security";
 
 const dataFilePath = path.join(process.cwd(), "src/data/branches-data.json");
 
@@ -43,6 +44,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const body = await req.json();
     const data = getBranchesData();
 
@@ -50,32 +54,45 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "City, address, and pincode are required" }, { status: 400 });
     }
 
+    const sanitizedBranch = {
+      id: typeof body.id === "string" && body.id.trim() ? body.id.trim() : `br-${Date.now()}`,
+      city: String(body.city).trim().slice(0, 100),
+      state: body.state ? String(body.state).trim().slice(0, 100) : "",
+      name: body.name ? String(body.name).trim().slice(0, 150) : "",
+      address: String(body.address).trim().slice(0, 500),
+      pincode: String(body.pincode).trim().slice(0, 20),
+      phone: body.phone ? String(body.phone).trim().slice(0, 30) : "",
+      email: body.email ? String(body.email).trim().slice(0, 120) : "",
+      timings: body.timings ? String(body.timings).trim().slice(0, 120) : "",
+      mapUrl: body.mapUrl ? String(body.mapUrl).trim().slice(0, 500) : "",
+    };
+
     if (body.id) {
       // Update
       const index = data.branches.findIndex((b: any) => b.id === body.id);
       if (index >= 0) {
-        data.branches[index] = { ...data.branches[index], ...body };
+        data.branches[index] = { ...data.branches[index], ...sanitizedBranch };
       } else {
-        data.branches.push(body);
+        data.branches.push(sanitizedBranch);
       }
     } else {
       // Create new
-      const newBranch = {
-        id: `br-${Date.now()}`,
-        ...body,
-      };
-      data.branches.push(newBranch);
+      data.branches.push(sanitizedBranch);
     }
 
     saveBranchesData(data);
     return NextResponse.json({ success: true, branches: data.branches });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update branch" }, { status: 500 });
+  } catch (error) {
+    console.error("Error updating branch:", error);
+    return NextResponse.json({ error: "Failed to update branch" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
@@ -88,7 +105,8 @@ export async function DELETE(req: Request) {
     saveBranchesData(data);
 
     return NextResponse.json({ success: true, branches: data.branches });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to delete branch" }, { status: 500 });
+  } catch (error) {
+    console.error("Error deleting branch:", error);
+    return NextResponse.json({ error: "Failed to delete branch" }, { status: 500 });
   }
 }

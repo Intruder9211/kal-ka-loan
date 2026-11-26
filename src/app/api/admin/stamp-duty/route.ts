@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { requireAdminSession } from "@/lib/security";
 
 const dataFilePath = path.join(process.cwd(), "src/data/stamp-duty-data.json");
 
@@ -43,11 +44,23 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const body = await req.json();
     const data = getStampDutyData();
 
     if (body.action === "update-all" && Array.isArray(body.states)) {
-      data.states = body.states;
+      data.states = body.states.map((s: any) => ({
+        code: String(s.code || "").toUpperCase().slice(0, 10),
+        name: String(s.name || "").slice(0, 100),
+        maleStampDuty: Number(s.maleStampDuty) || 0,
+        femaleStampDuty: Number(s.femaleStampDuty) || 0,
+        jointStampDuty: Number(s.jointStampDuty) || 0,
+        registrationFeePercent: Number(s.registrationFeePercent) || 0,
+        maxRegistrationFee: Number(s.maxRegistrationFee) || 0,
+        cessPercent: Number(s.cessPercent) || 0,
+      }));
       saveStampDutyData(data);
       return NextResponse.json({ success: true, states: data.states });
     }
@@ -56,42 +69,40 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Code and name are required" }, { status: 400 });
     }
 
-    const index = data.states.findIndex((s: any) => s.code === body.code);
+    const sanitizedState = {
+      code: String(body.code).toUpperCase().slice(0, 10),
+      name: String(body.name).trim().slice(0, 100),
+      maleStampDuty: Number(body.maleStampDuty) || 0,
+      femaleStampDuty: Number(body.femaleStampDuty) || 0,
+      jointStampDuty: Number(body.jointStampDuty) || 0,
+      registrationFeePercent: Number(body.registrationFeePercent) || 0,
+      maxRegistrationFee: Number(body.maxRegistrationFee) || 0,
+      cessPercent: Number(body.cessPercent) || 0,
+    };
+
+    const index = data.states.findIndex((s: any) => s.code === sanitizedState.code);
     if (index >= 0) {
-      // Update
       data.states[index] = {
         ...data.states[index],
-        ...body,
-        maleStampDuty: Number(body.maleStampDuty) || 0,
-        femaleStampDuty: Number(body.femaleStampDuty) || 0,
-        jointStampDuty: Number(body.jointStampDuty) || 0,
-        registrationFeePercent: Number(body.registrationFeePercent) || 0,
-        maxRegistrationFee: Number(body.maxRegistrationFee) || 0,
-        cessPercent: Number(body.cessPercent) || 0,
+        ...sanitizedState,
       };
     } else {
-      // Add new
-      data.states.push({
-        code: body.code.toUpperCase(),
-        name: body.name,
-        maleStampDuty: Number(body.maleStampDuty) || 0,
-        femaleStampDuty: Number(body.femaleStampDuty) || 0,
-        jointStampDuty: Number(body.jointStampDuty) || 0,
-        registrationFeePercent: Number(body.registrationFeePercent) || 0,
-        maxRegistrationFee: Number(body.maxRegistrationFee) || 0,
-        cessPercent: Number(body.cessPercent) || 0,
-      });
+      data.states.push(sanitizedState);
     }
 
     saveStampDutyData(data);
     return NextResponse.json({ success: true, states: data.states });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update stamp duty" }, { status: 500 });
+  } catch (error) {
+    console.error("Failed to update stamp duty:", error);
+    return NextResponse.json({ error: "Failed to update stamp duty" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const { searchParams } = new URL(req.url);
     const code = searchParams.get("code");
 
@@ -104,7 +115,8 @@ export async function DELETE(req: Request) {
     saveStampDutyData(data);
 
     return NextResponse.json({ success: true, states: data.states });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to delete state" }, { status: 500 });
+  } catch (error) {
+    console.error("Failed to delete state:", error);
+    return NextResponse.json({ error: "Failed to delete state" }, { status: 500 });
   }
 }

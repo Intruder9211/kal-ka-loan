@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile, writeFile } from "fs/promises";
 import path from "path";
+import { requireAdminSession } from "@/lib/security";
 
 const DATA_FILE = path.join(process.cwd(), "src", "data", "lenders.json");
 
@@ -34,6 +35,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const body = await req.json();
     const lenders = await getLendersData();
 
@@ -74,13 +78,17 @@ export async function POST(req: NextRequest) {
 
     await saveLendersData(lenders);
     return NextResponse.json({ success: true, lender: newLender, lenders });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to save lender" }, { status: 500 });
+  } catch (err) {
+    console.error("Failed to save lender:", err);
+    return NextResponse.json({ error: "Failed to save lender" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
@@ -93,8 +101,9 @@ export async function DELETE(req: NextRequest) {
     await saveLendersData(filtered);
 
     return NextResponse.json({ success: true, lenders: filtered });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to delete lender" }, { status: 500 });
+  } catch (err) {
+    console.error("Failed to delete lender:", err);
+    return NextResponse.json({ error: "Failed to delete lender" }, { status: 500 });
   }
 }
 

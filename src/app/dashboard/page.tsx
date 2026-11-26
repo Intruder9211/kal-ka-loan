@@ -32,7 +32,8 @@ export default async function DashboardOverview() {
     select: { phone: true }
   }).catch(() => null) : null
 
-  const userPhone = userProfile?.phone?.replace(/[^0-9]/g, '').slice(-10)
+  const rawPhone = userProfile?.phone?.replace(/[^0-9]/g, '').slice(-10)
+  const userPhone = rawPhone && rawPhone.length === 10 ? rawPhone : undefined
 
   const [applicationsCount, leadsCount] = await Promise.all([
     userId ? prisma.application.count({
@@ -42,7 +43,7 @@ export default async function DashboardOverview() {
       where: {
         OR: [
           ...(userEmail ? [{ email: userEmail }] : []),
-          ...(userPhone ? [{ mobile: { contains: userPhone } }] : [])
+          ...(userPhone ? [{ mobile: { endsWith: userPhone } }] : [])
         ]
       }
     }).catch(() => 0) : 0,

@@ -1,3 +1,5 @@
+import { escapeHtml } from "@/lib/security";
+
 export interface EmailTemplateData {
   name: string;
   email: string;
@@ -28,8 +30,16 @@ export function getAdminEnquiryTemplate(data: EmailTemplateData): string {
   });
 
   const formattedAmount = data.loanAmount
-    ? (typeof data.loanAmount === "number" ? `₹${data.loanAmount.toLocaleString("en-IN")}` : `₹${data.loanAmount}`)
+    ? (typeof data.loanAmount === "number" ? `₹${data.loanAmount.toLocaleString("en-IN")}` : `₹${escapeHtml(data.loanAmount)}`)
     : "Not specified";
+
+  const safeName = escapeHtml(data.name);
+  const safeEmail = escapeHtml(data.email);
+  const safeMobile = escapeHtml(data.mobile || "Not provided");
+  const safePropertyType = escapeHtml(data.propertyType);
+  const safeCity = escapeHtml(data.city);
+  const safeMessage = escapeHtml(data.message);
+  const safeRef = escapeHtml(data.referenceNumber);
 
   return `
 <!DOCTYPE html>
@@ -80,10 +90,10 @@ export function getAdminEnquiryTemplate(data: EmailTemplateData): string {
               Applicant Details
             </div>
           </td>
-          ${data.referenceNumber ? `
+          ${safeRef ? `
           <td style="text-align: right;">
             <span style="font-family: monospace; font-weight: 800; font-size: 13px; color: #0284c7; background: #e0f2fe; padding: 4px 10px; border-radius: 6px;">
-              Ref: ${data.referenceNumber}
+              Ref: ${safeRef}
             </span>
           </td>` : ""}
         </tr>
@@ -94,39 +104,39 @@ export function getAdminEnquiryTemplate(data: EmailTemplateData): string {
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600; width: 38%;">Name</td>
-            <td style="padding: 8px 0; color: #0b1a2d; font-weight: 700;">: ${data.name}</td>
+            <td style="padding: 8px 0; color: #0b1a2d; font-weight: 700;">: ${safeName}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Email</td>
-            <td style="padding: 8px 0; color: #0b1a2d; font-weight: 600;">: <a href="mailto:${data.email}" style="color: #0284c7; text-decoration: none;">${data.email}</a></td>
+            <td style="padding: 8px 0; color: #0b1a2d; font-weight: 600;">: <a href="mailto:${safeEmail}" style="color: #0284c7; text-decoration: none;">${safeEmail}</a></td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Phone</td>
-            <td style="padding: 8px 0; color: #0b1a2d; font-weight: 700;">: ${data.mobile || "Not provided"}</td>
+            <td style="padding: 8px 0; color: #0b1a2d; font-weight: 700;">: ${safeMobile}</td>
           </tr>
           ${data.loanAmount ? `
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Loan Amount</td>
             <td style="padding: 8px 0; color: #059669; font-weight: 800;">: ${formattedAmount}</td>
           </tr>` : ""}
-          ${data.propertyType ? `
+          ${safePropertyType ? `
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Property Type</td>
-            <td style="padding: 8px 0; color: #0b1a2d;">: ${data.propertyType}</td>
+            <td style="padding: 8px 0; color: #0b1a2d;">: ${safePropertyType}</td>
           </tr>` : ""}
-          ${data.city ? `
+          ${safeCity ? `
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">City</td>
-            <td style="padding: 8px 0; color: #0b1a2d;">: ${data.city}</td>
+            <td style="padding: 8px 0; color: #0b1a2d;">: ${safeCity}</td>
           </tr>` : ""}
-          ${data.message ? `
+          ${safeMessage ? `
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600; vertical-align: top;">Message</td>
-            <td style="padding: 8px 0; color: #334155; line-height: 1.4;">: ${data.message}</td>
+            <td style="padding: 8px 0; color: #334155; line-height: 1.4;">: ${safeMessage}</td>
           </tr>` : ""}
           <tr>
             <td style="padding: 8px 0; color: #64748b; font-weight: 600;">Submission Time</td>
-            <td style="padding: 8px 0; color: #64748b; font-size: 13px;">: ${timestamp}</td>
+            <td style="padding: 8px 0; color: #64748b; font-size: 13px;">: ${escapeHtml(timestamp)}</td>
           </tr>
         </table>
       </div>
@@ -141,7 +151,7 @@ export function getAdminEnquiryTemplate(data: EmailTemplateData): string {
             </a>
           </td>` : ""}
           <td>
-            <a href="mailto:${data.email}" style="display: block; text-align: center; background-color: #0b1a2d; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 12px 18px; border-radius: 8px;">
+            <a href="mailto:${safeEmail}" style="display: block; text-align: center; background-color: #0b1a2d; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 12px 18px; border-radius: 8px;">
               ✉️ Reply via Email
             </a>
           </td>
@@ -238,7 +248,7 @@ export function getCustomerConfirmationTemplate(data: EmailTemplateData): string
 
       <div style="text-align: left; padding: 0 8px;">
         <p style="color: #0f172a; font-size: 16px; font-weight: 700; margin: 0 0 8px 0;">
-          Dear ${data.name},
+          Dear ${escapeHtml(data.name)},
         </p>
         <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0 0 8px 0;">
           Thank you for choosing Money Viora.
@@ -254,7 +264,7 @@ export function getCustomerConfirmationTemplate(data: EmailTemplateData): string
           Reference Number
         </p>
         <p style="color: #0b1a2d; font-size: 18px; font-weight: 800; font-family: monospace; letter-spacing: 1px; margin: 0;">
-          ${ref}
+          ${escapeHtml(ref)}
         </p>
       </div>
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile, writeFile } from "fs/promises";
 import path from "path";
+import { requireAdminSession } from "@/lib/security";
 
 const DATA_FILE = path.join(process.cwd(), "src", "data", "forms-data.json");
 
@@ -33,6 +34,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const body = await req.json();
     const forms = await getForms();
 
@@ -57,13 +61,17 @@ export async function POST(req: NextRequest) {
 
     await saveForms(forms);
     return NextResponse.json({ success: true, form: newForm });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to save form" }, { status: 500 });
+  } catch (err) {
+    console.error("Failed to save form:", err);
+    return NextResponse.json({ error: "Failed to save form" }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
   try {
+    const { errorResponse } = await requireAdminSession();
+    if (errorResponse) return errorResponse;
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "Missing ID" }, { status: 400 });
@@ -73,7 +81,8 @@ export async function DELETE(req: NextRequest) {
     await saveForms(filtered);
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to delete" }, { status: 500 });
+  } catch (err) {
+    console.error("Failed to delete form:", err);
+    return NextResponse.json({ error: "Failed to delete" }, { status: 500 });
   }
 }
